@@ -1,0 +1,16 @@
+[package]
+name = "zkfmi-voleith"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+description = "Post-quantum zero-knowledge proofs for Boolean circuits from SHAKE256 alone (VOLE-in-the-head with QuickSilver checks)"
+
+[dependencies]
+sha3 = "0.10"
+rand_core = { version = "=0.6.4", features = ["getrandom"] }
+zeroize = "1.8"
+
+[dev-dependencies]
+sha2 = "0.10"
+hex = "0.4"

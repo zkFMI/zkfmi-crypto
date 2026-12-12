@@ -29,6 +29,13 @@ impl HashOpening {
         Ok(Self { salt })
     }
 
+    /// Reconstruct an opening from custody-managed secret bytes.
+    pub fn from_secret_bytes(salt: [u8; OPENING_SALT_BYTES]) -> Self {
+        Self {
+            salt: Zeroizing::new(salt),
+        }
+    }
+
     /// A custody layer or secret-shared proving input may access these bytes.
     /// They must never be put in public state or a public proof statement.
     pub fn secret_bytes(&self) -> &[u8; OPENING_SALT_BYTES] {

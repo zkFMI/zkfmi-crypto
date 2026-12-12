@@ -346,6 +346,7 @@ impl Provider {
         out.register_verifier(Box::new(crate::hybrid::signature::HybridVerifier))?;
         out.register_kem(Box::new(MlKem768Encapsulator))?;
         out.register_kem(Box::new(crate::hybrid::kem::HybridKemEncapsulator))?;
+        out.register_proof_verifier(Box::new(crate::pqc_proof::VoleIthProofVerifier::default()))?;
         Ok(out)
     }
 }

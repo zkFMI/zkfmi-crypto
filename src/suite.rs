@@ -43,6 +43,10 @@ pub enum SuiteId {
     Ed25519MlDsa65,
     /// Offline Miden public batch relation. No private financial relation is implied.
     MidenPublicBatchV1,
+    /// Hash-only VOLE-in-the-head Boolean circuit proof (SHAKE256, 192-bit default).
+    VoleIthShake256V1,
+    /// Salted SHA-512 hiding/binding value commitment proved inside VOLE-in-the-head.
+    HashCommitmentSha512V1,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Serialize, Deserialize)]
@@ -118,6 +122,8 @@ impl SuiteId {
             Self::X25519MlKem768 => 0x201,
             Self::Ed25519MlDsa65 => 0x202,
             Self::MidenPublicBatchV1 => 0x301,
+            Self::VoleIthShake256V1 => 0x302,
+            Self::HashCommitmentSha512V1 => 0x303,
         }
     }
 
@@ -130,7 +136,10 @@ impl SuiteId {
                 }
                 Self::PedersenRistretto255 => (false, Commitment, None, None, None),
                 Self::BulletproofsRistretto255 => (false, Proof, None, None, None),
-                Self::MidenPublicBatchV1 => (true, Proof, None, None, None),
+                Self::MidenPublicBatchV1 | Self::VoleIthShake256V1 => {
+                    (true, Proof, None, None, None)
+                }
+                Self::HashCommitmentSha512V1 => (true, Commitment, None, None, None),
                 Self::X25519Tls13 => (false, Transport, Some(32), None, Some(32)),
                 Self::Sha256 | Self::Sha512 | Self::Shake128 => (true, Hash, None, None, None),
                 Self::MlKem768 => (
@@ -205,6 +214,8 @@ impl TryFrom<u16> for SuiteId {
             0x201 => Ok(Self::X25519MlKem768),
             0x202 => Ok(Self::Ed25519MlDsa65),
             0x301 => Ok(Self::MidenPublicBatchV1),
+            0x302 => Ok(Self::VoleIthShake256V1),
+            0x303 => Ok(Self::HashCommitmentSha512V1),
             _ => Err(CryptoError::UnsupportedSuite),
         }
     }

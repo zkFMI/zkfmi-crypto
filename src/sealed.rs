@@ -237,6 +237,88 @@ impl SealedMessage {
     }
 }
 
+/// Stateful post-quantum authenticated stream cipher derived from a hybrid KEM
+/// shared secret (X25519 + ML-KEM-768) for pairwise peer-to-peer MPC/VOLEith links.
+///
+/// Enforces strict monotonic frame sequence numbers so replayed, dropped, or
+/// reordered frames fail closed.
+pub struct PqChannelCipher {
+    key: Zeroizing<[u8; 32]>,
+    next_seq: u64,
+}
+
+impl PqChannelCipher {
+    pub fn from_shared_secret(
+        shared: &SecretBytes,
+        domain: &[u8],
+        session_id: &[u8; 32],
+        sender: u16,
+        receiver: u16,
+    ) -> Result<Self> {
+        use sha2::{Digest, Sha256};
+        if domain.is_empty() || shared.len() < 32 {
+            return Err(CryptoError::InvalidEncoding);
+        }
+        let mut hash = Sha256::new();
+        hash.update(b"ZKFMI:PQ-CHANNEL-KEY:v1");
+        hash.update((domain.len() as u64).to_be_bytes());
+        hash.update(domain);
+        hash.update(session_id);
+        hash.update(sender.to_be_bytes());
+        hash.update(receiver.to_be_bytes());
+        hash.update(shared.as_slice());
+        let derived: [u8; 32] = hash.finalize().into();
+        Ok(Self {
+            key: Zeroizing::new(derived),
+            next_seq: 0,
+        })
+    }
+
+    pub fn encrypt_frame(&mut self, aad: &[u8], plaintext: &[u8]) -> Result<Vec<u8>> {
+        let seq = self.next_seq;
+        self.next_seq = self
+            .next_seq
+            .checked_add(1)
+            .ok_or(CryptoError::InvalidEncoding)?;
+        let mut nonce_bytes = [0u8; 12];
+        nonce_bytes[4..12].copy_from_slice(&seq.to_be_bytes());
+        let cipher = Aes256Gcm::new_from_slice(&*self.key).map_err(|_| CryptoError::InvalidKey)?;
+        let mut buffer = plaintext.to_vec();
+        let tag = cipher
+            .encrypt_in_place_detached(Nonce::from_slice(&nonce_bytes), aad, &mut buffer)
+            .map_err(|_| CryptoError::InvalidProof)?;
+        let mut frame = Vec::with_capacity(8 + buffer.len() + 16);
+        frame.extend_from_slice(&seq.to_be_bytes());
+        frame.extend_from_slice(&buffer);
+        frame.extend_from_slice(tag.as_slice());
+        Ok(frame)
+    }
+
+    pub fn decrypt_frame(&mut self, aad: &[u8], frame: &[u8]) -> Result<Vec<u8>> {
+        if frame.len() < 24 {
+            return Err(CryptoError::InvalidEncoding);
+        }
+        let seq = u64::from_be_bytes(frame[..8].try_into().map_err(|_| CryptoError::InvalidEncoding)?);
+        if seq != self.next_seq {
+            return Err(CryptoError::InvalidProof);
+        }
+        self.next_seq = self
+            .next_seq
+            .checked_add(1)
+            .ok_or(CryptoError::InvalidEncoding)?;
+        let mut nonce_bytes = [0u8; 12];
+        nonce_bytes[4..12].copy_from_slice(&seq.to_be_bytes());
+        let cipher = Aes256Gcm::new_from_slice(&*self.key).map_err(|_| CryptoError::InvalidKey)?;
+        let tag_start = frame.len() - 16;
+        let mut buffer = frame[8..tag_start].to_vec();
+        let tag = Tag::from_slice(&frame[tag_start..]);
+        cipher
+            .decrypt_in_place_detached(Nonce::from_slice(&nonce_bytes), aad, &mut buffer, tag)
+            .map_err(|_| CryptoError::InvalidProof)?;
+        Ok(buffer)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
