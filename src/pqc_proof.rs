@@ -12,6 +12,7 @@ use crate::{
     traits::ProofVerifier,
 };
 use serde::{Deserialize, Serialize};
+use zeroize::Zeroizing;
 use zkfmi_voleith::{
     circuit::{Bit, Circuit, Core, Relation},
     gadgets::{
@@ -21,7 +22,6 @@ use zkfmi_voleith::{
     },
     Level,
 };
-use zeroize::Zeroizing;
 
 #[cfg(test)]
 #[path = "pqc_proof_tests.rs"]
@@ -65,7 +65,12 @@ impl AmountOpening {
         policy: &DeploymentCryptoPolicy,
         object_context: &[u8; 32],
     ) -> Result<HashCommitment> {
-        HashCommitment::commit(policy, object_context, &self.value.to_be_bytes(), &self.opening)
+        HashCommitment::commit(
+            policy,
+            object_context,
+            &self.value.to_be_bytes(),
+            &self.opening,
+        )
     }
 }
 
@@ -181,7 +186,8 @@ pub struct RangeStatement {
 
 impl RangeStatement {
     fn validate(&self) -> Result<(Vec<u8>, HashCommitment)> {
-        self.policy.require_proof_security(ProofSecurity::PostQuantum)?;
+        self.policy
+            .require_proof_security(ProofSecurity::PostQuantum)?;
         if self.bit_width == 0 || self.bit_width > 64 {
             return Err(CryptoError::InvalidEncoding);
         }
@@ -272,7 +278,8 @@ pub struct DifferenceWitness {
 
 impl DifferenceStatement {
     fn validate(&self) -> Result<(Vec<u8>, HashCommitment, HashCommitment, HashCommitment)> {
-        self.policy.require_proof_security(ProofSecurity::PostQuantum)?;
+        self.policy
+            .require_proof_security(ProofSecurity::PostQuantum)?;
         let policy_bytes = self.policy.encode()?;
         let before = self.before.hash_commitment()?;
         let delta = self.delta.hash_commitment()?;
@@ -396,7 +403,8 @@ struct BalanceRelation {
 
 impl BalanceStatement {
     fn to_relation(&self) -> Result<BalanceRelation> {
-        self.policy.require_proof_security(ProofSecurity::PostQuantum)?;
+        self.policy
+            .require_proof_security(ProofSecurity::PostQuantum)?;
         if self.inputs.is_empty()
             || self.outputs.is_empty()
             || self.inputs.len() > MAX_BALANCE_TERMS
@@ -519,8 +527,10 @@ struct EqualityRelation {
 
 impl EqualityStatement {
     fn to_relation(&self) -> Result<EqualityRelation> {
-        self.policy.require_proof_security(ProofSecurity::PostQuantum)?;
-        let value_len = usize::try_from(self.value_len).map_err(|_| CryptoError::InvalidEncoding)?;
+        self.policy
+            .require_proof_security(ProofSecurity::PostQuantum)?;
+        let value_len =
+            usize::try_from(self.value_len).map_err(|_| CryptoError::InvalidEncoding)?;
         if value_len == 0 || value_len > MAX_EQUALITY_BYTES {
             return Err(CryptoError::InvalidEncoding);
         }

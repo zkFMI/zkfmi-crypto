@@ -333,3 +333,32 @@ fn enrollment_rejects_invalid_shapes_and_cannot_overwrite_existing_keys() {
         Err(CryptoError::DuplicateKey)
     );
 }
+
+#[test]
+fn registry_from_snapshot_roundtrips_and_rejects_duplicates_or_invalid_records() {
+    let (mut registry, new) = transition();
+    let provider = Provider::rustcrypto().unwrap();
+    registry.rotate(new.clone(), 50, &provider).unwrap();
+    let snapshot = registry.snapshot();
+    let restored = KeyRegistry::from_snapshot(snapshot.clone()).unwrap();
+    assert_eq!(restored.snapshot(), snapshot);
+    assert_eq!(restored.get(&new.key_id).unwrap(), &new);
+    assert_eq!(
+        restored
+            .get(&KeyId::new("old").unwrap())
+            .unwrap()
+            .revoked_at,
+        Some(50)
+    );
+
+    let mut dup = snapshot.clone();
+    dup.records.push(new);
+    assert_eq!(
+        KeyRegistry::from_snapshot(dup).unwrap_err(),
+        CryptoError::DuplicateKey
+    );
+
+    let mut invalid = snapshot;
+    invalid.records[0].public_key.clear();
+    assert!(KeyRegistry::from_snapshot(invalid).is_err());
+}

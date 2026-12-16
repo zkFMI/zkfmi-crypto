@@ -298,7 +298,11 @@ impl PqChannelCipher {
         if frame.len() < 24 {
             return Err(CryptoError::InvalidEncoding);
         }
-        let seq = u64::from_be_bytes(frame[..8].try_into().map_err(|_| CryptoError::InvalidEncoding)?);
+        let seq = u64::from_be_bytes(
+            frame[..8]
+                .try_into()
+                .map_err(|_| CryptoError::InvalidEncoding)?,
+        );
         if seq != self.next_seq {
             return Err(CryptoError::InvalidProof);
         }

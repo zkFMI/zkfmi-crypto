@@ -181,7 +181,7 @@ fn main() {
     );
     let x = kem_suite(
         "x25519",
-        || X25519Key::generate(),
+        X25519Key::generate,
         X25519Encapsulator,
         &mut first,
     );
@@ -217,7 +217,9 @@ fn main() {
     ];
     for (i, (suite, object, bytes)) in rows.iter().enumerate() {
         let sep = if i + 1 == rows.len() { "" } else { "," };
-        println!("    {{\"suite\": \"{suite}\", \"object\": \"{object}\", \"bytes\": {bytes}}}{sep}");
+        println!(
+            "    {{\"suite\": \"{suite}\", \"object\": \"{object}\", \"bytes\": {bytes}}}{sep}"
+        );
     }
     println!("  ]");
     println!("}}");
@@ -244,13 +246,20 @@ impl KemDecapsulator for X25519Key {
         zkfmi_crypto::suite::Suite::new(zkfmi_crypto::suite::SuiteId::X25519Tls13)
     }
     fn public_key(&self) -> Vec<u8> {
-        x25519_dalek::PublicKey::from(&self.secret).as_bytes().to_vec()
+        x25519_dalek::PublicKey::from(&self.secret)
+            .as_bytes()
+            .to_vec()
     }
-    fn decapsulate(&self, ciphertext: &[u8]) -> zkfmi_crypto::error::Result<zkfmi_crypto::traits::SecretBytes> {
+    fn decapsulate(
+        &self,
+        ciphertext: &[u8],
+    ) -> zkfmi_crypto::error::Result<zkfmi_crypto::traits::SecretBytes> {
         let bytes: [u8; 32] = ciphertext
             .try_into()
             .map_err(|_| zkfmi_crypto::error::CryptoError::InvalidCiphertext)?;
-        let shared = self.secret.diffie_hellman(&x25519_dalek::PublicKey::from(bytes));
+        let shared = self
+            .secret
+            .diffie_hellman(&x25519_dalek::PublicKey::from(bytes));
         Ok(zeroize::Zeroizing::new(shared.as_bytes().to_vec()))
     }
 }
@@ -271,7 +280,9 @@ impl KemEncapsulator for X25519Encapsulator {
         let ephemeral = x25519_dalek::StaticSecret::random_from_rng(rand_core_06::OsRng);
         let shared = ephemeral.diffie_hellman(&x25519_dalek::PublicKey::from(bytes));
         Ok(zkfmi_crypto::traits::Encapsulation {
-            ciphertext: x25519_dalek::PublicKey::from(&ephemeral).as_bytes().to_vec(),
+            ciphertext: x25519_dalek::PublicKey::from(&ephemeral)
+                .as_bytes()
+                .to_vec(),
             shared_secret: zeroize::Zeroizing::new(shared.as_bytes().to_vec()),
         })
     }

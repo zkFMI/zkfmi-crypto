@@ -186,7 +186,7 @@ impl RotationProof {
     }
 }
 
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RegistrySnapshot {
     pub version: Version,
@@ -199,6 +199,21 @@ pub struct KeyRegistry {
 }
 
 impl KeyRegistry {
+    /// Restore records from an authenticated canonical application snapshot.
+    /// This does not authenticate an untrusted snapshot or enroll new keys.
+    pub fn from_snapshot(snapshot: RegistrySnapshot) -> Result<Self> {
+        if snapshot.version != Version::V1 {
+            return Err(CryptoError::UnknownVersion);
+        }
+        let mut records = BTreeMap::new();
+        for record in snapshot.records {
+            record.validate()?;
+            if records.insert(record.key_id.clone(), record).is_some() {
+                return Err(CryptoError::DuplicateKey);
+            }
+        }
+        Ok(Self { records })
+    }
     /// Administrative trust anchor enrollment, not a self-service registration endpoint.
     pub fn insert_initial(&mut self, record: KeyRecord) -> Result<()> {
         record.validate()?;

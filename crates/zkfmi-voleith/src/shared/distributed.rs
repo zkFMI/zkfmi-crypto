@@ -59,7 +59,10 @@ fn admit_one(
             .iter()
             .enumerate()
             .all(|(component, key)| key.is_some() == (held >> component & 1 == 1))
-        && party.inputs.iter().all(|components| components & !held == 0);
+        && party
+            .inputs
+            .iter()
+            .all(|components| components & !held == 0);
     if !fits {
         return Err(Error::Access);
     }
@@ -90,7 +93,11 @@ fn own_randomness_one(
     secret
 }
 
-fn joint_salt_from_parts(statement: &[u8; 64], parts: &[Vec<u8>], len: usize) -> Result<Vec<u8>, Error> {
+fn joint_salt_from_parts(
+    statement: &[u8; 64],
+    parts: &[Vec<u8>],
+    len: usize,
+) -> Result<Vec<u8>, Error> {
     if parts.iter().any(|p| p.len() != SALT_PART) {
         return Err(Error::Disagreement);
     }
@@ -470,8 +477,7 @@ fn run_party<const N: usize, R: Relation, C: Channel>(
     // Round 6: polynomial degree check
     let own_combined = check::combine(&challenge_2, &own_tags).to_bytes();
     let all_combined_bytes = channel.broadcast("poly-check", &own_combined)?;
-    if all_combined_bytes.len() != count
-        || all_combined_bytes.iter().any(|b| b.len() != elem_bytes)
+    if all_combined_bytes.len() != count || all_combined_bytes.iter().any(|b| b.len() != elem_bytes)
     {
         return Err(Error::Disagreement);
     }
@@ -525,7 +531,9 @@ fn run_party<const N: usize, R: Relation, C: Channel>(
     let mut own_open = Vec::new();
     if let Some(prover) = &my_prover {
         own_open.reserve(open_len);
-        prover.correlation.open(&layout, &challenge_3, &mut own_open);
+        prover
+            .correlation
+            .open(&layout, &challenge_3, &mut own_open);
     }
     let all_opens = channel.broadcast("open", &own_open)?;
     if all_opens.len() != count {
